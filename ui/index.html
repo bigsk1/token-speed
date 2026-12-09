@@ -7,6 +7,8 @@
   <title>Token Speed</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="themes.css">
+  <script src="boot.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -19,6 +21,33 @@
       <label><input type="radio" name="highlight" value="all"><span>All</span></label>
       <label><input type="radio" name="highlight" value="off"><span>Off</span></label>
     </fieldset>
+    <label class="pick">
+      <span>Theme</span>
+      <select id="theme">
+        <optgroup label="Token Speed">
+          <option value="system">Match system</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </optgroup>
+        <optgroup label="Editor themes">
+          <option value="github-dark">GitHub Dark</option>
+          <option value="github-light">GitHub Light</option>
+          <option value="dracula">Dracula</option>
+          <option value="tokyo-night">Tokyo Night</option>
+          <option value="catppuccin-mocha">Catppuccin Mocha</option>
+          <option value="nord">Nord</option>
+          <option value="gruvbox-dark">Gruvbox Dark</option>
+          <option value="monokai">Monokai</option>
+          <option value="solarized-dark">Solarized Dark</option>
+          <option value="solarized-light">Solarized Light</option>
+        </optgroup>
+        <optgroup label="Old terminals">
+          <option value="phosphor">Green phosphor</option>
+          <option value="amber">Amber</option>
+        </optgroup>
+      </select>
+    </label>
+    <button type="button" id="open-ambient" class="btn">Background mode</button>
     <button type="button" id="add-lane" class="btn">Compare another speed</button>
   </header>
 
@@ -46,6 +75,8 @@
       <label><input type="radio" name="length" value="endless"><span>Endless</span></label>
     </fieldset>
   </footer>
+
+  <button type="button" id="ambient-exit" class="btn small">Exit background mode <kbd>Esc</kbd></button>
 
   <template id="lane-tpl">
     <section class="lane">
@@ -124,6 +155,34 @@
       <p class="sheet-foot">
         <span id="custom-count"></span>
         <button type="submit" class="btn primary" value="use">Use this text</button>
+      </p>
+    </form>
+  </dialog>
+
+  <dialog id="ambient" class="sheet narrow" closedby="any" aria-labelledby="ambient-title">
+    <form method="dialog" id="ambient-form">
+      <header class="sheet-head">
+        <h2 id="ambient-title">Background mode</h2>
+        <button type="submit" class="btn small" value="cancel">Cancel</button>
+      </header>
+      <p class="sheet-note">Fills the screen and streams without end at the speeds you have set, for a spare monitor. Esc brings you back. While it runs, the up and down arrows change the speed and left and right change the theme.</p>
+      <fieldset class="choices" id="ambient-channel">
+        <legend>What to stream</legend>
+      </fieldset>
+      <div class="options">
+        <fieldset class="seg" id="ambient-size">
+          <legend>Text size</legend>
+          <label><input type="radio" name="size" value="regular"><span>Regular</span></label>
+          <label><input type="radio" name="size" value="large"><span>Large</span></label>
+          <label><input type="radio" name="size" value="huge"><span>Extra large</span></label>
+        </fieldset>
+        <label class="check"><input type="checkbox" name="fullscreen"> Full screen</label>
+        <label class="check"><input type="checkbox" name="awake"> Keep the display awake</label>
+        <label class="check"><input type="checkbox" name="chrome"> Show the speed and counters</label>
+      </div>
+      <p class="sheet-foot">
+        <span></span>
+        <button type="submit" class="btn primary" value="start">Start background mode</button>
       </p>
     </form>
   </dialog>

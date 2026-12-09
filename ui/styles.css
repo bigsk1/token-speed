@@ -48,6 +48,8 @@ body {
 
 body {
   display: grid;
+  /* The column never grows past the window, however much the top bar holds. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--canvas);
   color: var(--ink);
@@ -57,6 +59,7 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -135,6 +138,7 @@ textarea {
 /* ---------- top bar ---------- */
 
 .bar {
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -158,9 +162,33 @@ textarea {
   white-space: nowrap;
 }
 
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 3px 3px 11px;
+  border-radius: 9px;
+  background: var(--well);
+  color: var(--muted);
+  font-size: 13.5px;
+  white-space: nowrap;
+
+  & select {
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--rule);
+    font-size: 14px;
+    cursor: pointer;
+  }
+}
+
 /* ---------- lanes ---------- */
 
 .lanes {
+  grid-row: 2;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -191,6 +219,7 @@ textarea {
 }
 
 .lane-head {
+  grid-row: 1;
   position: relative;
   padding-block: 18px 12px;
   border-block-end: 1px solid var(--rule);
@@ -447,7 +476,11 @@ textarea {
 /* ---------- the stream ---------- */
 
 .stream {
+  grid-row: 2;
   overflow-y: auto;
+  /* Room for the scrollbar is kept from the start. Without this, the browser
+     lays out the whole reply again every time a token makes it taller. */
+  scrollbar-gutter: stable;
   padding-block: 22px 48px;
   font-size: 16px;
   line-height: 1.65;
@@ -485,7 +518,7 @@ textarea {
 
   & h3 {
     margin: 1.5em 0 0.5em;
-    font-size: 17.5px;
+    font-size: 1.09em;
     font-weight: 650;
     line-height: 1.35;
   }
@@ -506,7 +539,7 @@ textarea {
     overflow-x: auto;
     border-radius: 8px;
     background: var(--well);
-    font: 13.5px/1.6 var(--code);
+    font: 0.84em/1.6 var(--code);
     /* Ligatures would redraw earlier characters as later tokens arrive. */
     font-variant-ligatures: none;
   }
@@ -576,6 +609,7 @@ textarea {
 /* ---------- the meter under each stream ---------- */
 
 .meter {
+  grid-row: 3;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 30px;
@@ -616,6 +650,7 @@ textarea {
 /* ---------- transport ---------- */
 
 .transport {
+  grid-row: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -884,7 +919,217 @@ textarea {
   font-size: 13.5px;
 }
 
+/* ---------- background mode ---------- */
+
+.choices {
+  display: grid;
+  gap: 6px;
+  margin: 16px 24px 0;
+  padding: 0;
+  border: 0;
+
+  & legend {
+    margin-block-end: 8px;
+    padding: 0;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  & label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0 12px;
+    padding: 8px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  & label:hover {
+    border-color: var(--track);
+  }
+
+  & label:has(input:checked) {
+    border-color: var(--ink);
+    background: var(--well);
+  }
+
+  & input {
+    grid-row: span 2;
+    margin: 0;
+    accent-color: var(--ink);
+  }
+
+  & b {
+    font-weight: 600;
+  }
+
+  & small {
+    grid-column: 2;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+}
+
+.options {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 16px 24px 0;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+
+  & input {
+    inline-size: 16px;
+    block-size: 16px;
+    margin: 0;
+    accent-color: var(--ink);
+  }
+}
+
+kbd {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  color: var(--muted);
+  font: 12px/1.4 var(--text);
+}
+
+#ambient-exit {
+  display: none;
+}
+
+body[data-ambient] {
+  background: var(--surface);
+
+  & .bar,
+  & .transport,
+  & .scale,
+  & .reading,
+  & .lane-remove,
+  & .preset-open,
+  & .preset-source,
+  & .ttft,
+  & .hint {
+    display: none;
+  }
+
+  & #ambient-exit {
+    position: fixed;
+    inset-block-start: 14px;
+    inset-inline-end: 16px;
+    z-index: 2;
+    display: block;
+    transition: opacity 0.25s;
+  }
+
+  & .lane-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 22px;
+    padding-block: 16px 12px;
+  }
+
+  & .rate {
+    gap: 10px;
+  }
+
+  & .rate-num {
+    border-block-end-color: transparent;
+    font-size: 44px;
+
+    &:hover,
+    &:focus {
+      border-block-end-color: var(--ink);
+    }
+  }
+
+  & .rate-unit {
+    font-size: 16px;
+  }
+
+  & .lane-foot {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  & .preset-label {
+    font-weight: 500;
+  }
+
+  & .stream {
+    padding-block-end: 9vh;
+    font-size: calc(16px * var(--zoom));
+    scrollbar-width: none;
+  }
+
+  /* Once the text has started to scroll, it fades out towards the top. */
+  & .stream.scrolled {
+    mask-image: linear-gradient(to bottom, transparent, #000 16%);
+  }
+
+  /* A wide log line wraps instead of asking for a scrollbar. */
+  & .answer code {
+    white-space: pre-wrap;
+  }
+
+  & .lanes[data-count="1"] .lane {
+    --gutter: max(32px, (100% - 760px * var(--zoom)) / 2);
+  }
+}
+
+body[data-size="regular"] {
+  --zoom: 1.125;
+}
+
+body[data-size="large"] {
+  --zoom: 1.5;
+}
+
+body[data-size="huge"] {
+  --zoom: 2;
+}
+
+body[data-ambient][data-bare] {
+  & .lane-head,
+  & .meter {
+    display: none;
+  }
+
+  & .stream {
+    padding-block-start: 6vh;
+  }
+}
+
+/* After a few seconds without the mouse, the pointer and the exit button go away. */
+body[data-idle],
+body[data-idle] * {
+  cursor: none !important;
+}
+
+body[data-idle] #ambient-exit:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- narrow windows ---------- */
+
+@media (max-width: 1380px) {
+  /* The tagline gives its room to the controls but keeps them pushed apart. */
+  .tagline {
+    visibility: hidden;
+  }
+}
+
 
 @media (max-width: 820px) {
   .tagline {

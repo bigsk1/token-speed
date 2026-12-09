@@ -31,6 +31,48 @@ second is something you could live with before you buy the hardware.
 - **Live figures.** Each stream shows tokens, elapsed time and measured rate,
   and each speed is translated into words per second and a multiple of normal
   reading speed.
+- **Themes.** Fifteen color themes, among them GitHub Dark, Dracula, Tokyo
+  Night, Nord and two old-terminal looks.
+- **Background mode.** Fills a spare monitor with an endless stream at the
+  speeds you have set. See below.
+
+## Background mode
+
+![Background mode streaming the AI journal in the Dracula theme](docs/background-mode.png)
+
+Press **Background mode**, pick what to stream, and the app goes full screen
+and keeps writing until you press Esc:
+
+- **AI journal.** A language model's diary of its day with the humans.
+- **Classics.** Poems and famous book openings, from Shakespeare to Sherlock
+  Holmes.
+- **System log.** A machine narrating its own uptime. None of it is real.
+- **A bit of everything.** All three, shuffled.
+- **The reply on screen.** The sample or pasted text you already have
+  selected, on a loop.
+
+It works with one speed or with two or three side by side. You can choose the
+text size, hide the speed and counters, and let the app keep the display
+awake. To leave the processor alone it redraws about 30 times a second
+instead of at the screen's full rate, and it only keeps the last 120
+paragraphs.
+
+While it runs:
+
+| Key | Does |
+|---|---|
+| Esc | Leaves background mode |
+| Space | Pauses and resumes |
+| Up, Down | Changes the speed (hold Shift for steps of ten) |
+| Left, Right | Changes the theme |
+
+You can also click the speed and type a new one. A few speeds have something
+to say for themselves, and the stream answers to a word or two typed on the
+keyboard.
+
+The journal and the log are original to this project. The classics are in
+the public domain; `ui/library/classics.js` records the page each text was
+checked against.
 
 ## Install
 
@@ -103,6 +145,9 @@ system's own web view, which is why most of the downloads are under 2 MB.
   token for English, and not any particular model's vocabulary.
 - **Words and reading speed.** The words-per-second and reading-speed figures
   use 0.75 words per token and a reading pace of 240 words a minute.
+- **Background mode.** `ui/feed.js` writes each stream a piece at a time, just
+  ahead of where it is being read, from the texts in `ui/library/`. Each color
+  theme is a short block of variables in `ui/themes.css`.
 
 ## Benchmark figures
 

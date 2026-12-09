@@ -1,0 +1,233 @@
+/* Color themes. "Match system" is the default look defined in styles.css;
+   Light and Dark pin it to one side. Every other theme sets the seven
+   interface colors and five accents, and the token tints are mixed from
+   the accents so they always sit comfortably behind the text. */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme]:not([data-theme="system"], [data-theme="light"], [data-theme="dark"]) {
+  --tok-0: color-mix(in oklab, var(--a0) var(--tint), var(--surface));
+  --tok-1: color-mix(in oklab, var(--a1) var(--tint), var(--surface));
+  --tok-2: color-mix(in oklab, var(--a2) var(--tint), var(--surface));
+  --tok-3: color-mix(in oklab, var(--a3) var(--tint), var(--surface));
+  --tok-4: color-mix(in oklab, var(--a4) var(--tint), var(--surface));
+}
+
+:root[data-theme="github-dark"] {
+  color-scheme: dark;
+  --canvas: #010409;
+  --surface: #0d1117;
+  --well: #21262d;
+  --ink: #e6edf3;
+  --muted: #8b949e;
+  --rule: #30363d;
+  --track: #6e7681;
+  --a0: #d2a8ff;
+  --a1: #7ee787;
+  --a2: #e3b341;
+  --a3: #ff7b72;
+  --a4: #79c0ff;
+  --tint: 30%;
+}
+
+:root[data-theme="github-light"] {
+  color-scheme: light;
+  --canvas: #f6f8fa;
+  --surface: #ffffff;
+  --well: #eaeef2;
+  --ink: #1f2328;
+  --muted: #656d76;
+  --rule: #d0d7de;
+  --track: #8c959f;
+  --a0: #8250df;
+  --a1: #1a7f37;
+  --a2: #9a6700;
+  --a3: #cf222e;
+  --a4: #0969da;
+  --tint: 20%;
+}
+
+:root[data-theme="dracula"] {
+  color-scheme: dark;
+  --canvas: #21222c;
+  --surface: #282a36;
+  --well: #343746;
+  --ink: #f8f8f2;
+  --muted: #a3acd0;
+  --rule: #44475a;
+  --track: #6272a4;
+  --a0: #bd93f9;
+  --a1: #50fa7b;
+  --a2: #f1fa8c;
+  --a3: #ff79c6;
+  --a4: #8be9fd;
+  --tint: 30%;
+}
+
+:root[data-theme="tokyo-night"] {
+  color-scheme: dark;
+  --canvas: #16161e;
+  --surface: #1a1b26;
+  --well: #24283b;
+  --ink: #c0caf5;
+  --muted: #8791b9;
+  --rule: #2f334d;
+  --track: #565f89;
+  --a0: #bb9af7;
+  --a1: #9ece6a;
+  --a2: #e0af68;
+  --a3: #f7768e;
+  --a4: #7aa2f7;
+  --tint: 32%;
+}
+
+:root[data-theme="catppuccin-mocha"] {
+  color-scheme: dark;
+  --canvas: #181825;
+  --surface: #1e1e2e;
+  --well: #313244;
+  --ink: #cdd6f4;
+  --muted: #a6adc8;
+  --rule: #45475a;
+  --track: #6c7086;
+  --a0: #cba6f7;
+  --a1: #a6e3a1;
+  --a2: #f9e2af;
+  --a3: #f38ba8;
+  --a4: #89b4fa;
+  --tint: 28%;
+}
+
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --canvas: #272c36;
+  --surface: #2e3440;
+  --well: #3b4252;
+  --ink: #eceff4;
+  --muted: #a9b3c6;
+  --rule: #434c5e;
+  --track: #616e88;
+  --a0: #b48ead;
+  --a1: #a3be8c;
+  --a2: #ebcb8b;
+  --a3: #bf616a;
+  --a4: #88c0d0;
+  --tint: 40%;
+}
+
+:root[data-theme="gruvbox-dark"] {
+  color-scheme: dark;
+  --canvas: #1d2021;
+  --surface: #282828;
+  --well: #3c3836;
+  --ink: #ebdbb2;
+  --muted: #a89984;
+  --rule: #504945;
+  --track: #7c6f64;
+  --a0: #d3869b;
+  --a1: #b8bb26;
+  --a2: #fabd2f;
+  --a3: #fb4934;
+  --a4: #83a598;
+  --tint: 32%;
+}
+
+:root[data-theme="monokai"] {
+  color-scheme: dark;
+  --canvas: #1e1f1c;
+  --surface: #272822;
+  --well: #3e3d32;
+  --ink: #f8f8f2;
+  --muted: #a59f85;
+  --rule: #49483e;
+  --track: #75715e;
+  --a0: #ae81ff;
+  --a1: #a6e22e;
+  --a2: #e6db74;
+  --a3: #f92672;
+  --a4: #66d9ef;
+  --tint: 30%;
+}
+
+:root[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --canvas: #00222b;
+  --surface: #002b36;
+  --well: #073642;
+  --ink: #93a1a1;
+  --muted: #839496;
+  --rule: #0f4b5a;
+  --track: #586e75;
+  --a0: #6c71c4;
+  --a1: #859900;
+  --a2: #b58900;
+  --a3: #d33682;
+  --a4: #268bd2;
+  --tint: 46%;
+}
+
+:root[data-theme="solarized-light"] {
+  color-scheme: light;
+  --canvas: #eee8d5;
+  --surface: #fdf6e3;
+  --well: #ece5cf;
+  --ink: #586e75;
+  --muted: #657b83;
+  --rule: #ddd6c1;
+  --track: #93a1a1;
+  --a0: #6c71c4;
+  --a1: #859900;
+  --a2: #b58900;
+  --a3: #d33682;
+  --a4: #268bd2;
+  --tint: 24%;
+}
+
+/* Two old terminals. Everything is one color, set in the code font, with a
+   little phosphor glow on the stream. */
+
+:root[data-theme="phosphor"] {
+  color-scheme: dark;
+  --canvas: #020503;
+  --surface: #030a05;
+  --well: #0a1c0f;
+  --ink: #46f07a;
+  --muted: #2ba556;
+  --rule: #124023;
+  --track: #1f7a3d;
+  --a0: #46f07a;
+  --a1: #8dffb0;
+  --a2: #1fbf55;
+  --a3: #c4ffd6;
+  --a4: #2fe06a;
+  --tint: 30%;
+  --text: var(--code);
+}
+
+:root[data-theme="amber"] {
+  color-scheme: dark;
+  --canvas: #050301;
+  --surface: #0a0602;
+  --well: #1f1405;
+  --ink: #ffb000;
+  --muted: #b87e06;
+  --rule: #4a3000;
+  --track: #8a5d00;
+  --a0: #ffb000;
+  --a1: #ffd166;
+  --a2: #c98300;
+  --a3: #ffe3a3;
+  --a4: #e69a00;
+  --tint: 30%;
+  --text: var(--code);
+}
+
+:root:is([data-theme="phosphor"], [data-theme="amber"]) .stream {
+  text-shadow: 0 0 7px color-mix(in srgb, var(--ink) 45%, transparent);
+}

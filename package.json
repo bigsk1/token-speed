@@ -1,7 +1,7 @@
 {
   "name": "token-speed",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See what a tokens-per-second figure looks like",
   "license": "MIT",
   "repository": "github:bigsk1/token-speed",

@@ -179,7 +179,7 @@ export function buildScript({ prompt, text }, length) {
   const items = [];
   blocks.forEach((block, index) => {
     if (index > 0) items.push({ br: true });
-    for (const piece of block.pieces) items.push({ t: piece, b: index });
+    for (const piece of block.pieces) items.push({ t: piece, type: block.type });
   });
   if (endless && items.length) items.push({ br: true });
 

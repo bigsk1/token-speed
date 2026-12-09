@@ -1,5 +1,6 @@
 import { SAMPLES, buildScript } from './content.js';
 import { PRESETS, CATEGORIES } from './presets.js';
+import { CHANNELS, SECRET_WORDS, createFeed } from './feed.js';
 
 const STORE_KEY = 'token-speed/v1';
 const READING_WORDS_PER_SECOND = 4; // about 240 words per minute
@@ -14,6 +15,10 @@ const SLIDER_STEPS = 1000;
 const TICKS = [1, 3, 10, 30, 100, 300, 1000, 3000];
 const MAX_BATCH = 4000; // tokens drawn per frame after a long stall
 const MAX_BLOCKS = 120; // paragraphs kept on screen in endless mode
+const AMBIENT_FRAME_MS = 30; // background mode draws about 30 times a second
+const STALL_MS = 1500; // a gap this long means the window was hidden or asleep
+const IDLE_MS = 2500; // still mouse before the pointer hides in background mode
+const RETUNE_MS = 700; // pause in typing before a new speed counts as chosen
 
 const byId = (id) => document.getElementById(id);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -24,6 +29,11 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+// Leaves the page alone when the text has not changed, which is most frames.
+function write(node, text) {
+  if (node.textContent !== text) node.textContent = text;
 }
 
 function formatRate(rate) {
@@ -76,8 +86,10 @@ function loadState() {
     sample: 'chat',
     length: 'medium',
     highlight: 'trail',
+    theme: 'system',
     customText: '',
     lanes: [{ rate: 15, ttft: 0, preset: null }],
+    ambient: { channel: 'journal', size: 'large', fullscreen: true, awake: true, chrome: true },
   };
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY)) ?? {};
@@ -89,6 +101,7 @@ function loadState() {
       preset: lane.preset ?? null,
     }));
     if (merged.sample === 'custom' && !merged.customText.trim()) merged.sample = 'chat';
+    merged.ambient = { ...defaults.ambient, ...saved.ambient };
     return merged;
   } catch {
     return defaults;
@@ -104,12 +117,13 @@ const saveState = () => {
   }
 };
 
-const run = { phase: 'idle', pausedAt: 0, frame: 0 };
+const run = { phase: 'idle', pausedAt: 0, frame: 0, lastTick: 0 };
+const ambient = { on: false, wake: null, idleTimer: 0, typed: '' };
 const clockNow = () => (run.phase === 'paused' ? run.pausedAt : performance.now());
 
-function makeScript() {
-  if (state.sample === 'custom') return buildScript({ prompt: '', text: state.customText }, state.length);
-  return buildScript(SAMPLES[state.sample], state.length);
+function makeScript(length = state.length) {
+  if (state.sample === 'custom') return buildScript({ prompt: '', text: state.customText }, length);
+  return buildScript(SAMPLES[state.sample], length);
 }
 
 let script = makeScript();
@@ -120,6 +134,7 @@ const lanes = [];
 class Lane {
   constructor(config) {
     this.config = config;
+    this.feed = null; // set in background mode, where each lane writes its own text
     this.el = byId('lane-tpl').content.firstElementChild.cloneNode(true);
     const find = (selector) => this.el.querySelector(selector);
 
@@ -162,6 +177,11 @@ class Lane {
     this.syncRate();
   }
 
+  // What this lane streams: the shared reply, or its own endless feed.
+  get source() {
+    return this.feed ?? script;
+  }
+
   bind() {
     this.num.addEventListener('input', () => {
       this.sizeNumber();
@@ -173,7 +193,8 @@ class Lane {
     this.num.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
-        startRun();
+        if (ambient.on) this.num.blur();
+        else startRun();
       } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
         const step = (event.shiftKey ? 10 : 1) * (event.key === 'ArrowUp' ? 1 : -1);
@@ -218,6 +239,11 @@ class Lane {
     }
     this.syncRate(from);
     saveState();
+    if (this.feed) {
+      // Wait until the typing stops, so 1337 is not read as 1, 13 and 133 first.
+      clearTimeout(this.retuneTimer);
+      this.retuneTimer = setTimeout(() => this.feed?.retune(this.emitted), RETUNE_MS);
+    }
   }
 
   setTtft(seconds) {
@@ -256,16 +282,16 @@ class Lane {
       item.append(el('b', '', figure), ` ${label}`);
       return item;
     };
-    const duration = script.endless
+    const duration = this.source.endless
       ? fact(formatDuration(500 / wordsPerSecond + ttft), 'for a 500-word page')
-      : fact(formatDuration(script.total / rate + ttft), `for this ${count.format(script.total)}-token reply`);
+      : fact(formatDuration(this.source.total / rate + ttft), `for this ${count.format(this.source.total)}-token reply`);
     this.facts.replaceChildren(
       fact(formatFigure(wordsPerSecond), 'words a second'),
       fact(`${formatFigure(readingRatio)}×`, 'reading speed'),
       duration,
     );
 
-    this.hint.textContent = script.cycle
+    this.hint.textContent = this.source.cycle
       ? `Press Run to watch this reply arrive at ${formatRate(rate)} tokens per second.`
       : 'There is no text to stream yet. Choose “Your text” below and paste some in.';
     this.meter.firstWrap.hidden = ttft <= 0;
@@ -276,10 +302,12 @@ class Lane {
   // so the labels beside them stay put while the digits change.
   sizeMeter() {
     const { rate, ttft } = this.config;
-    const total = count.format(script.total);
-    const lasts = script.total / rate + ttft;
+    const total = count.format(this.source.total);
+    const lasts = this.source.total / rate + ttft;
     const widest = {
-      tokens: script.endless ? '9,999,999' : `${total} of ${total}`,
+      // A count with no end gets no reserved room: its digits are all one
+      // width, so the label only steps aside when the count gains a digit.
+      tokens: this.source.endless ? '' : `${total} of ${total}`,
       time: lasts < 60 ? '59.9 s' : '59 min 59 s',
       rate: (rate * 1.05).toFixed(rate < 100 ? 1 : 0),
       first: `${(ttft + 1 / rate).toFixed(1)} s`,
@@ -288,6 +316,7 @@ class Lane {
       const output = this.meter[name];
       const shown = output.textContent;
       output.style.minInlineSize = '';
+      if (!text) continue;
       output.textContent = text;
       const { width } = output.getBoundingClientRect();
       output.textContent = shown;
@@ -314,8 +343,8 @@ class Lane {
   }
 
   syncScript() {
-    this.prompt.textContent = script.prompt;
-    this.prompt.hidden = !script.prompt;
+    this.prompt.textContent = this.source.prompt;
+    this.prompt.hidden = !this.source.prompt;
     this.syncFacts();
   }
 
@@ -335,6 +364,8 @@ class Lane {
     this.finishAt = null;
     this.done = false;
     this.stick = true;
+    this.grew = false;
+    this.stream.classList.remove('scrolled');
     this.el.dataset.status = 'idle';
     this.syncScript();
     this.renderMeter(0);
@@ -361,23 +392,24 @@ class Lane {
     if (now >= generationStart) {
       if (this.anchorTime === null) this.anchorTime = generationStart;
       const elapsed = (now - this.anchorTime) / 1000;
-      const due = Math.min(script.total, this.anchorCount + Math.floor(elapsed * this.config.rate));
+      const due = Math.min(this.source.total, this.anchorCount + Math.floor(elapsed * this.config.rate));
       if (due > this.emitted) this.emit(Math.min(due, this.emitted + MAX_BATCH), now);
-      if (this.emitted >= script.total) this.finish();
+      if (this.emitted >= this.source.total) this.finish();
     }
     this.renderMeter(this.done ? this.finishAt : now);
+    if (this.grew) this.follow();
     return this.done;
   }
 
   emit(until, now) {
     const mode = state.highlight;
     for (let i = this.emitted; i < until; i += 1) {
-      const item = script.at(i);
+      const item = this.source.at(i);
       if (item.br) {
         this.block = null;
         continue;
       }
-      if (!this.block) this.openBlock(script.blocks[item.b]);
+      if (!this.block) this.openBlock(item.type);
       // Tokens that would leave the colored tail within this same frame are
       // written straight into the settled text instead of becoming spans.
       if (mode === 'off' || (mode === 'trail' && until - i > TAIL)) {
@@ -402,12 +434,20 @@ class Lane {
     });
 
     (this.block ?? this.answer).append(this.caret);
-    if (this.stick) this.stream.scrollTop = this.stream.scrollHeight;
+    this.grew = true;
   }
 
-  openBlock(block) {
+  // Keeps the newest text in view. Measuring the page is the costly part of a
+  // frame, so this runs once, after everything else has been written.
+  follow() {
+    this.grew = false;
+    if (this.stick || ambient.on) this.stream.scrollTop = this.stream.scrollHeight;
+    if (ambient.on) this.stream.classList.toggle('scrolled', this.stream.scrollTop > 0);
+  }
+
+  openBlock(type) {
     let node;
-    if (block.type === 'li') {
+    if (type === 'li') {
       if (!this.list) {
         this.list = el('ul');
         this.answer.append(this.list);
@@ -416,13 +456,13 @@ class Lane {
       this.list.append(node);
     } else {
       this.list = null;
-      if (block.type === 'code') {
+      if (type === 'code') {
         const pre = el('pre');
         node = el('code');
         pre.append(node);
         this.answer.append(pre);
       } else {
-        node = el(block.type === 'h' ? 'h3' : 'p');
+        node = el(type === 'h' ? 'h3' : 'p');
         this.answer.append(node);
       }
     }
@@ -441,7 +481,7 @@ class Lane {
 
   finish() {
     this.done = true;
-    this.finishAt = this.anchorTime + ((script.total - this.anchorCount) * 1000) / this.config.rate;
+    this.finishAt = this.anchorTime + ((this.source.total - this.anchorCount) * 1000) / this.config.rate;
     this.settle(this.tail.length);
     this.caret.remove();
     this.el.dataset.status = 'done';
@@ -449,21 +489,21 @@ class Lane {
 
   renderMeter(now) {
     const { meter } = this;
-    const total = Number.isFinite(script.total) ? ` of ${count.format(script.total)}` : '';
-    meter.tokens.textContent = `${count.format(this.emitted)}${total}`;
+    const total = Number.isFinite(this.source.total) ? ` of ${count.format(this.source.total)}` : '';
+    write(meter.tokens, `${count.format(this.emitted)}${total}`);
 
     const running = this.el.dataset.status !== 'idle';
     const elapsed = running ? Math.max(0, now - this.startTime) / 1000 : 0;
-    meter.time.textContent = elapsed < 60 ? `${elapsed.toFixed(1)} s` : formatDuration(elapsed);
+    write(meter.time, elapsed < 60 ? `${elapsed.toFixed(1)} s` : formatDuration(elapsed));
 
     // Decimals follow the chosen rate, not the measured value, so the figure
     // keeps the same shape while it settles (14.9, 15.0, 14.9 and never 15).
     const generating = running ? (now - this.startTime) / 1000 - this.config.ttft : 0;
     const measured = this.emitted > 0 && generating > 0 ? this.emitted / generating : 0;
-    meter.rate.textContent = measured.toFixed(this.config.rate < 100 ? 1 : 0);
+    write(meter.rate, measured.toFixed(this.config.rate < 100 ? 1 : 0));
 
     const first = this.firstAt === null ? 0 : (this.firstAt - this.startTime) / 1000;
-    meter.first.textContent = `${first.toFixed(1)} s`;
+    write(meter.first, `${first.toFixed(1)} s`);
   }
 }
 
@@ -481,6 +521,16 @@ function setPhase(phase) {
 }
 
 function tick(now) {
+  if (ambient.on) {
+    const gap = now - run.lastTick;
+    if (gap < AMBIENT_FRAME_MS) {
+      run.frame = requestAnimationFrame(tick);
+      return;
+    }
+    // After a long gap, carry on from here instead of replaying what was missed.
+    if (gap > STALL_MS) for (const lane of lanes) lane.shift(gap);
+  }
+  run.lastTick = now;
   let finished = true;
   for (const lane of lanes) finished = lane.step(now) && finished;
   if (finished) {
@@ -491,9 +541,10 @@ function tick(now) {
 }
 
 function startRun() {
-  if (!script.cycle) return;
+  if (!lanes[0].source.cycle) return;
   cancelAnimationFrame(run.frame);
   const now = performance.now();
+  run.lastTick = now;
   for (const lane of lanes) lane.start(now);
   setPhase('running');
   run.frame = requestAnimationFrame(tick);
@@ -506,7 +557,9 @@ function pauseRun() {
 }
 
 function resumeRun() {
-  const delta = performance.now() - run.pausedAt;
+  const now = performance.now();
+  const delta = now - run.pausedAt;
+  run.lastTick = now;
   for (const lane of lanes) lane.shift(delta);
   setPhase('running');
   run.frame = requestAnimationFrame(tick);
@@ -696,6 +749,157 @@ function openCustom() {
   customText.focus();
 }
 
+/* ---------- themes ---------- */
+
+const themeSelect = byId('theme');
+const themeIds = [...themeSelect.options].map((option) => option.value);
+
+function applyTheme() {
+  if (!themeIds.includes(state.theme)) state.theme = 'system';
+  document.documentElement.dataset.theme = state.theme;
+  themeSelect.value = state.theme;
+  // The terminal themes change the font, so the counters are measured again.
+  for (const lane of lanes) lane.sizeMeter();
+}
+
+function setTheme(id) {
+  state.theme = id;
+  saveState();
+  applyTheme();
+}
+
+function cycleTheme(step) {
+  const next = themeIds.indexOf(state.theme) + step + themeIds.length;
+  setTheme(themeIds[next % themeIds.length]);
+}
+
+/* ---------- background mode ---------- */
+
+const ambientDialog = byId('ambient');
+const ambientForm = byId('ambient-form');
+const appWindow = window.__TAURI__?.window?.getCurrentWindow?.() ?? null;
+
+function buildAmbientChoices() {
+  const group = byId('ambient-channel');
+  for (const { id, label, about } of CHANNELS) {
+    const option = el('label');
+    const input = el('input');
+    input.type = 'radio';
+    input.name = 'channel';
+    input.value = id;
+    option.append(input, el('b', '', label), el('small', '', about));
+    group.append(option);
+  }
+}
+
+function openAmbient() {
+  const fields = ambientForm.elements;
+  fields.channel.value = state.ambient.channel;
+  fields.size.value = state.ambient.size;
+  for (const name of ['fullscreen', 'awake', 'chrome']) fields[name].checked = state.ambient[name];
+  ambientDialog.returnValue = 'cancel';
+  ambientDialog.showModal();
+}
+
+async function setFullscreen(on) {
+  try {
+    if (appWindow) await appWindow.setFullscreen(on);
+    else if (on) await document.documentElement.requestFullscreen();
+    else if (document.fullscreenElement) await document.exitFullscreen();
+  } catch {
+    // Full screen was refused; background mode carries on in the window.
+  }
+}
+
+async function holdWake() {
+  try {
+    ambient.wake = (await navigator.wakeLock?.request('screen')) ?? null;
+  } catch {
+    // The system can refuse, for instance on low battery. The stream still runs.
+  }
+}
+
+function releaseWake() {
+  ambient.wake?.release().catch(() => {});
+  ambient.wake = null;
+}
+
+// Shows the pointer and the exit button, then hides them again once the mouse rests.
+function stir() {
+  delete document.body.dataset.idle;
+  clearTimeout(ambient.idleTimer);
+  ambient.idleTimer = setTimeout(() => {
+    document.body.dataset.idle = '';
+  }, IDLE_MS);
+}
+
+function enterAmbient() {
+  const { channel, size, fullscreen, awake, chrome } = state.ambient;
+  const { body } = document;
+  ambient.on = true;
+  ambient.typed = '';
+  body.dataset.ambient = channel;
+  body.dataset.size = size;
+  if (chrome) delete body.dataset.bare;
+  else body.dataset.bare = '';
+
+  if (channel === 'current') script = makeScript('endless');
+  for (const lane of lanes) {
+    lane.feed = channel === 'current' ? null : createFeed({ channel, rate: () => lane.config.rate });
+  }
+  startRun();
+  stir();
+  if (fullscreen) setFullscreen(true);
+  if (awake) holdWake();
+}
+
+function exitAmbient() {
+  if (!ambient.on) return;
+  const { body } = document;
+  ambient.on = false;
+  clearTimeout(ambient.idleTimer);
+  for (const key of ['ambient', 'size', 'bare', 'idle']) delete body.dataset[key];
+  for (const lane of lanes) {
+    clearTimeout(lane.retuneTimer);
+    lane.feed = null;
+  }
+  rebuildScript();
+  setFullscreen(false);
+  releaseWake();
+}
+
+// A word typed while background mode runs can change what the stream says.
+function typeSecret(letter) {
+  ambient.typed = (ambient.typed + letter).slice(-12);
+  const word = SECRET_WORDS.find((candidate) => ambient.typed.endsWith(candidate));
+  if (!word) return;
+  ambient.typed = '';
+  let theme = null;
+  for (const lane of lanes) theme = lane.feed?.interrupt(lane.emitted, word) ?? theme;
+  if (theme) setTheme(theme);
+}
+
+function ambientKey(event) {
+  if (!ambient.on || document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape') {
+    exitAmbient();
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest('input, select, textarea')) return;
+
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    cycleTheme(event.key === 'ArrowRight' ? 1 : -1);
+  } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    event.preventDefault();
+    const step = (event.shiftKey ? 10 : 1) * (event.key === 'ArrowUp' ? 1 : -1);
+    for (const lane of lanes) lane.setRate(Math.max(1, Math.round(lane.config.rate) + step));
+  } else if (/^[a-z]$/i.test(event.key)) {
+    typeSecret(event.key.toLowerCase());
+  }
+}
+
 /* ---------- wiring ---------- */
 
 function bindSegment(id, key, onChange) {
@@ -752,13 +956,45 @@ editCustomButton.addEventListener('click', openCustom);
 editCustomButton.hidden = state.sample !== 'custom';
 
 presetSearch.addEventListener('input', renderPresets);
-for (const dialog of [presetDialog, customDialog]) {
+for (const dialog of [presetDialog, customDialog, ambientDialog]) {
   dialog.addEventListener('click', (event) => {
     if (event.target.closest('[data-close]')) dialog.close();
     // Clicking the dimmed area outside the sheet closes it where closedby is unsupported.
     else if (event.target === dialog) dialog.close();
   });
 }
+
+themeSelect.addEventListener('change', () => setTheme(themeSelect.value));
+
+byId('open-ambient').addEventListener('click', openAmbient);
+byId('ambient-exit').addEventListener('click', exitAmbient);
+ambientDialog.addEventListener('close', () => {
+  if (ambientDialog.returnValue !== 'start') return;
+  const fields = ambientForm.elements;
+  state.ambient = {
+    channel: fields.channel.value,
+    size: fields.size.value,
+    fullscreen: fields.fullscreen.checked,
+    awake: fields.awake.checked,
+    chrome: fields.chrome.checked,
+  };
+  saveState();
+  enterAmbient();
+});
+document.addEventListener('keydown', ambientKey);
+for (const type of ['pointermove', 'pointerdown', 'keydown']) {
+  document.addEventListener(type, () => {
+    if (ambient.on) stir();
+  });
+}
+// In a browser, Esc leaves full screen without telling the page which key it was.
+document.addEventListener('fullscreenchange', () => {
+  if (!appWindow && !document.fullscreenElement && state.ambient.fullscreen) exitAmbient();
+});
+// A wake lock is dropped whenever the window is hidden; take it again on return.
+document.addEventListener('visibilitychange', () => {
+  if (ambient.on && state.ambient.awake && document.visibilityState === 'visible') holdWake();
+});
 
 runButton.addEventListener('click', toggleRun);
 resetButton.addEventListener('click', clearRun);
@@ -782,6 +1018,8 @@ document.addEventListener('click', (event) => {
 
 applyHighlight();
 buildPresetFilter();
+buildAmbientChoices();
 for (const config of state.lanes) mountLane(config);
+applyTheme();
 syncLanes();
 setPhase('idle');
