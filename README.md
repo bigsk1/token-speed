@@ -52,9 +52,10 @@ The builds are not code-signed, so the first launch needs one extra step:
   Settings**, go to **Privacy & Security**, and choose **Open Anyway**. If it
   says the app is damaged, run
   `xattr -cr "/Applications/Token Speed.app"` in Terminal and open it again.
-- **Linux.** Make the AppImage executable with `chmod +x`, or install the
-  `.deb` or `.rpm` with your package manager. The app uses the system
-  WebKitGTK 4.1.
+- **Linux.** Install the `.deb` or `.rpm` with your package manager; they are
+  about 2 MB and use the system's WebKitGTK 4.1. The AppImage needs nothing
+  installed: make it executable with `chmod +x` and run it. It is about 80 MB
+  because it carries its own copy of WebKitGTK.
 
 Windows uses the WebView2 runtime, which ships with Windows 11 and current
 Windows 10.
@@ -91,7 +92,7 @@ changing that file, run `npm run tauri icon ui/icon.svg` to rebuild them.
 The interface in `ui/` is plain HTML, CSS and JavaScript with no build step
 and no dependencies. `src-tauri/` is a small Rust shell
 ([Tauri](https://tauri.app)) that shows it in a native window using the
-system's own web view, which is why the download is so small.
+system's own web view, which is why most of the downloads are under 2 MB.
 
 - **Timing.** Each frame, the simulator works out how many tokens should have
   arrived by now and draws the difference. The count follows the clock, so the
