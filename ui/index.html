@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Token Speed</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1 class="brand">Token Speed</h1>
+    <p class="tagline">Type a tokens-per-second figure and watch a reply arrive at that rate.</p>
+    <fieldset class="seg" id="highlight">
+      <legend>Token colors</legend>
+      <label><input type="radio" name="highlight" value="trail"><span>Trail</span></label>
+      <label><input type="radio" name="highlight" value="all"><span>All</span></label>
+      <label><input type="radio" name="highlight" value="off"><span>Off</span></label>
+    </fieldset>
+    <button type="button" id="add-lane" class="btn">Compare another speed</button>
+  </header>
+
+  <main id="lanes" class="lanes"></main>
+
+  <footer class="transport">
+    <div class="actions">
+      <button type="button" id="run" class="btn primary">Run</button>
+      <button type="button" id="reset" class="btn" disabled>Clear</button>
+    </div>
+
+    <fieldset class="seg" id="sample">
+      <legend>Reply</legend>
+      <label><input type="radio" name="sample" value="chat"><span>Chat answer</span></label>
+      <label><input type="radio" name="sample" value="code"><span>Code</span></label>
+      <label><input type="radio" name="sample" value="custom"><span>Your text</span></label>
+    </fieldset>
+    <button type="button" id="edit-custom" class="btn small" hidden>Edit text</button>
+
+    <fieldset class="seg" id="length">
+      <legend>Length</legend>
+      <label><input type="radio" name="length" value="short"><span>Short</span></label>
+      <label><input type="radio" name="length" value="medium"><span>Medium</span></label>
+      <label><input type="radio" name="length" value="long"><span>Long</span></label>
+      <label><input type="radio" name="length" value="endless"><span>Endless</span></label>
+    </fieldset>
+  </footer>
+
+  <template id="lane-tpl">
+    <section class="lane">
+      <header class="lane-head">
+        <button type="button" class="lane-remove" aria-label="Remove this speed" hidden>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+
+        <div class="headline">
+          <label class="rate">
+            <input class="rate-num" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Tokens per second">
+            <span class="rate-unit">tokens per second</span>
+          </label>
+          <div class="reading">
+            <p class="feel"></p>
+            <p class="facts"></p>
+          </div>
+        </div>
+
+        <div class="scale">
+          <div class="scale-mark" aria-hidden="true"><span>reading pace</span></div>
+          <input class="rate-range" type="range" min="0" max="1000" step="1" aria-label="Tokens per second">
+          <div class="ticks" aria-hidden="true"></div>
+        </div>
+
+        <div class="lane-foot">
+          <p class="preset-label" hidden></p>
+          <a class="preset-source" target="_blank" rel="noreferrer" hidden>Source</a>
+          <button type="button" class="link preset-open">Use a published benchmark</button>
+          <label class="ttft">
+            Wait before the first token
+            <input class="ttft-num" type="text" inputmode="decimal" autocomplete="off" spellcheck="false">
+            seconds
+          </label>
+        </div>
+      </header>
+
+      <div class="stream" tabindex="0" role="region" aria-label="Simulated reply">
+        <p class="prompt"></p>
+        <div class="answer"></div>
+        <p class="hint"></p>
+      </div>
+
+      <footer class="meter">
+        <div><output class="m-tokens">0</output><span>tokens</span></div>
+        <div><output class="m-time">0.0 s</output><span>elapsed</span></div>
+        <div><output class="m-rate">0</output><span>tokens/sec measured</span></div>
+        <div class="m-first-wrap" hidden><output class="m-first">0.0 s</output><span>to first token</span></div>
+      </footer>
+    </section>
+  </template>
+
+  <dialog id="presets" class="sheet" closedby="any" aria-labelledby="presets-title">
+    <header class="sheet-head">
+      <h2 id="presets-title">Published benchmarks</h2>
+      <button type="button" class="btn small" data-close>Close</button>
+    </header>
+    <p class="sheet-note">Figures as published by the linked source. Real speed shifts with quantization, context length, runtime version and drivers, so treat each one as a reference point.</p>
+    <div class="sheet-tools">
+      <input type="search" id="preset-search" placeholder="Search hardware or model" aria-label="Search hardware or model">
+      <fieldset class="seg" id="preset-filter">
+        <legend class="visually-hidden">Kind of hardware</legend>
+      </fieldset>
+    </div>
+    <div id="preset-list" class="preset-list"></div>
+  </dialog>
+
+  <dialog id="custom" class="sheet narrow" closedby="any" aria-labelledby="custom-title">
+    <form method="dialog">
+      <header class="sheet-head">
+        <h2 id="custom-title">Your text</h2>
+        <button type="submit" class="btn small" value="cancel">Cancel</button>
+      </header>
+      <p class="sheet-note">Paste a reply you want to watch arrive. Headings, lists and fenced code in Markdown are laid out the way a chat window shows them.</p>
+      <textarea id="custom-text" rows="14" placeholder="Paste text here" aria-label="Text to stream"></textarea>
+      <p class="sheet-foot">
+        <span id="custom-count"></span>
+        <button type="submit" class="btn primary" value="use">Use this text</button>
+      </p>
+    </form>
+  </dialog>
+</body>
+</html>

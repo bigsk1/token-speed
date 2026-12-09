@@ -1,0 +1,22 @@
+[package]
+name = "token-speed"
+version = "0.1.0"
+description = "See what a tokens-per-second figure looks like"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/bigsk1/token-speed"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+
+# The whole app is a window around ui/, so optimize the binary for size.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
